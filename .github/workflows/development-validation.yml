@@ -1,0 +1,96 @@
+name: Development assets and offline validation
+on:
+  push:
+    branches: [development]
+permissions:
+  contents: write
+concurrency:
+  group: caldova-development-validation
+  cancel-in-progress: false
+jobs:
+  pilot-powershell:
+    if: github.repository == 'okalb/mslearn-ai-agent-impact-dev'
+    permissions:
+      contents: read
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.lock.txt
+      - name: Install pinned SDK contracts for the dry run
+        run: python -m pip install -r requirements.lock.txt
+      - name: Test native exit handling and dry run in Windows PowerShell
+        shell: powershell
+        run: |
+          $pythonExe = (Get-Command python).Source
+          .\scripts\Test-PilotHelpers.ps1 -PythonExe $pythonExe
+          .\scripts\Run-LiveTest.ps1 -Step DryRunEvents -PythonExe $pythonExe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test native exit handling and dry run in PowerShell 7
+        shell: pwsh
+        run: |
+          $pythonExe = (Get-Command python).Source
+          .\scripts\Test-PilotHelpers.ps1 -PythonExe $pythonExe
+          .\scripts\Run-LiveTest.ps1 -Step DryRunEvents -PythonExe $pythonExe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  validate:
+    if: github.repository == 'okalb/mslearn-ai-agent-impact-dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: development
+          persist-credentials: false
+      - name: Require the intended branch revision
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          python3 --version
+      - name: Import pinned public source assets once
+        run: python3 tools/prepare_repository.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.lock.txt
+      - name: Install pinned runtime SDKs
+        run: |
+          python3 -m pip install -r requirements.lock.txt
+          python3 -m pip check
+      - name: Compile infrastructure templates without deploying
+        run: |
+          az bicep install --version v0.48.1
+          az bicep build --file deploy/foundation.bicep --outfile /tmp/caldova-foundation.json
+          az bicep build --file deploy/foundry.bicep --outfile /tmp/caldova-foundry.json
+          az bicep build --file deploy/procurement.bicep --outfile /tmp/caldova-procurement.json
+      - name: Validate offline package and intentional starter state
+        run: python3 scripts/validate_repository.py
+      - name: Commit verified imported assets without overwriting concurrent work
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git add Allfiles Labfiles Instructions index.md licenses tools/shared-assets.lock.json
+          if git diff --cached --quiet; then
+            echo 'No import changes to commit.'
+            exit 0
+          fi
+          header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          remote_head=$(git -c "http.https://github.com/.extraheader=$header" ls-remote origin refs/heads/development | cut -f1)
+          test "$remote_head" = "$EXPECTED_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Restore pinned Caldova assets and repair BYOS documentation links [skip ci]'
+          git -c "http.https://github.com/.extraheader=$header" push origin HEAD:development

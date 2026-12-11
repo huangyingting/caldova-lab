@@ -1,0 +1,13 @@
+{
+  "lab_instance_id": "",
+  "tenant_id": "",
+  "subscription_id": "",
+  "resource_group": "",
+  "registry_name": "",
+  "services": {
+    "orchestrator": {"name": "", "config": "config/orchestrator.local.json"},
+    "guardrail": {"name": "", "config": "config/guardrail.local.json"},
+    "fixture": {"name": "", "config": "config/fixture.local.json"},
+    "procurement": {"name": "", "config": "config/procurement.local.json"}
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "service": "orchestrator",
+  "tenant_id": "",
+  "revision": "",
+  "runtime_identity_oid": "",
+  "managed_identity_client_id": "",
+  "project_endpoint": "",
+  "direct_toolboxes": null,
+  "agents": {
+    "capacity": {
+      "name": "",
+      "version": ""
+    },
+    "cmo": {
+      "name": "",
+      "version": ""
+    },
+    "coo": {
+      "name": "",
+      "version": ""
+    },
+    "guardrail": {
+      "name": "",
+      "version": ""
+    }
+  },
+  "allowed_user_oids": [],
+  "api_audience": "",
+  "allowed_client_ids": [],
+  "evidence_account_url": "",
+  "evidence_container": "evidence",
+  "sql_server": "",
+  "sql_database": "",
+  "sql_schema": "dbo",
+  "expected_source_version": "",
+  "event_cluster": "",
+  "event_database": "",
+  "replay_id": "",
+  "fault_mode": "none",
+  "allow_test_faults": false
+}
